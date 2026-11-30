@@ -20,6 +20,7 @@ export default class ObsidianHardcover extends Plugin {
 	fileUtils: FileUtils;
 	syncService: SyncService;
 	listSyncService: ListSyncService;
+	isLibrarySyncRunning = false;
 	envUtils: EnvUtils;
 
 	async onload() {
@@ -61,11 +62,25 @@ export default class ObsidianHardcover extends Plugin {
 			void this.triggerSync();
 		});
 
+		// keep list notes pointing at existing book notes when book notes are renamed, moved or deleted
+		this.registerEvent(
+			this.app.vault.on("rename", (file, oldPath) =>
+				this.listSyncService.onVaultChange(file, oldPath),
+			),
+		);
+		this.registerEvent(
+			this.app.vault.on("delete", (file) =>
+				this.listSyncService.onVaultChange(file),
+			),
+		);
+
 		// Add a settings tab to configure the plugin
 		this.addSettingTab(new SettingsTab(this.app, this));
 	}
 
-	onunload() {}
+	onunload() {
+		this.listSyncService?.cancelPendingWork();
+	}
 
 	async getApiKey(): Promise<string | null> {
 		// try to get API key from .env file
@@ -180,10 +195,30 @@ export default class ObsidianHardcover extends Plugin {
 			return;
 		}
 
+		await this.runLibrarySync(() => this.syncService.startSync(options));
+	}
+
+	async triggerSyncBooksByIds(bookIdsInput: string): Promise<void> {
+		await this.runLibrarySync(() =>
+			this.syncService.syncBooksByIds(bookIdsInput),
+		);
+	}
+
+	// runs a library sync, then syncs the lists so they link to the book notes it created
+	private async runLibrarySync(sync: () => Promise<void>): Promise<void> {
+		this.isLibrarySyncRunning = true;
 		try {
-			await this.syncService.startSync(options);
+			await sync();
 		} catch (error) {
 			console.error("Sync failed:", error);
+		} finally {
+			this.isLibrarySyncRunning = false;
+		}
+
+		try {
+			await this.listSyncService.syncAfterLibrarySync();
+		} catch (error) {
+			console.error("List sync after library sync failed:", error);
 		}
 	}
 

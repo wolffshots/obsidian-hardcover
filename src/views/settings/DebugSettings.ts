@@ -41,7 +41,7 @@ function configureSyncByIdSetting(
 			btn.setDisabled(true);
 
 			try {
-				await plugin.syncService.syncBooksByIds(idsInputValue);
+				await plugin.triggerSyncBooksByIds(idsInputValue);
 			} finally {
 				btn.setButtonText("Sync");
 				btn.setDisabled(false);

@@ -113,3 +113,40 @@ export function mergeWithUserContent(
 	);
 	return newBody + userContent;
 }
+
+const FRONTMATTER_PATTERN = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
+
+// reads a numeric frontmatter property straight from the file content.
+// Obsidian fills its metadata cache asynchronously, so a note created a moment ago may have no cached frontmatter yet
+export function readFrontmatterNumber(
+	content: string,
+	key: string,
+): number | null {
+	const frontmatter = content.match(FRONTMATTER_PATTERN)?.[1];
+	if (frontmatter === undefined) return null;
+
+	const escapedKey = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+	const value = frontmatter.match(
+		new RegExp(`^${escapedKey}:[ \\t]*["']?(\\d+)["']?[ \\t]*$`, "m"),
+	)?.[1];
+	return value === undefined ? null : Number(value);
+}
+
+// builds the new content of a list note: the existing frontmatter block is kept as is,
+// the generated body is replaced and the user content below the delimiter is kept
+export function composeListNote(
+	existingContent: string | null,
+	newBody: string,
+): string {
+	if (existingContent === null) {
+		return newBody + "\n";
+	}
+
+	const frontmatterBlock = existingContent.match(FRONTMATTER_PATTERN)?.[0] ?? "";
+	const existingBody = existingContent.slice(frontmatterBlock.length);
+	const separator =
+		frontmatterBlock && !frontmatterBlock.endsWith("\n") ? "\n" : "";
+	return (
+		frontmatterBlock + separator + mergeWithUserContent(newBody, existingBody)
+	);
+}

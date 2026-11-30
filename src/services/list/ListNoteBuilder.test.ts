@@ -4,8 +4,10 @@ import { FileUtils } from "src/utils/FileUtils";
 import {
 	buildListBody,
 	buildListFrontmatter,
+	composeListNote,
 	getListUrl,
 	mergeWithUserContent,
+	readFrontmatterNumber,
 } from "./ListNoteBuilder";
 
 jest.mock("obsidian", () => ({
@@ -185,6 +187,40 @@ describe("ListNoteBuilder", () => {
 			expect(mergeWithUserContent(`# New\n\n${CONTENT_DELIMITER}`, "# Old")).toBe(
 				`# New\n\n${CONTENT_DELIMITER}\n`,
 			);
+		});
+	});
+
+	describe("readFrontmatterNumber", () => {
+		it("reads a number from the frontmatter", () => {
+			const content = "---\ntitle: x\nhardcoverBookId: 369692\n---\n# Body";
+			expect(readFrontmatterNumber(content, "hardcoverBookId")).toBe(369692);
+		});
+
+		it("reads a quoted number", () => {
+			expect(readFrontmatterNumber("---\nhardcoverBookId: \"12\"\n---\n", "hardcoverBookId")).toBe(12);
+		});
+
+		it("ignores the body, other keys and notes without frontmatter", () => {
+			expect(readFrontmatterNumber("# Body\nhardcoverBookId: 1", "hardcoverBookId")).toBeNull();
+			expect(readFrontmatterNumber("---\nhardcoverBookIds: 1\n---\n", "hardcoverBookId")).toBeNull();
+			expect(readFrontmatterNumber("---\ntitle: x\n---\nhardcoverBookId: 1", "hardcoverBookId")).toBeNull();
+		});
+	});
+
+	describe("composeListNote", () => {
+		it("returns the new body for a new note", () => {
+			expect(composeListNote(null, "# New")).toBe("# New\n");
+		});
+
+		it("keeps the frontmatter block and the user content", () => {
+			const existing = `---\nhardcoverListId: 1\nmine: yes\n---\n# Old\n${CONTENT_DELIMITER}\nnotes`;
+			expect(composeListNote(existing, `# New\n${CONTENT_DELIMITER}`)).toBe(
+				`---\nhardcoverListId: 1\nmine: yes\n---\n# New\n${CONTENT_DELIMITER}\nnotes`,
+			);
+		});
+
+		it("handles a note that is only frontmatter", () => {
+			expect(composeListNote("---\na: 1\n---", "# New")).toBe("---\na: 1\n---\n# New\n");
 		});
 	});
 });
