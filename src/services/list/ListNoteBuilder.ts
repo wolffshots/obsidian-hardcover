@@ -8,8 +8,18 @@ import { HardcoverList, HardcoverListBook, ListSyncScope } from "src/types";
 import { extractAuthorEntries } from "src/services/metadata/MetadataHelpers";
 import { FileUtils } from "src/utils/FileUtils";
 
-// returns the link text of the synced book note for a Hardcover book id, or null when the vault has no note for it
-export type BookNoteResolver = (bookId: number) => string | null;
+export interface BookNoteLink {
+	// link text for a wikilink, as Obsidian builds it
+	linktext: string;
+	// vault path of the book note
+	path: string;
+}
+
+// returns the synced book note for a Hardcover book id, or null when the vault has no note for it
+export type BookNoteResolver = (bookId: number) => BookNoteLink | null;
+
+// characters that Obsidian reads as heading, block or alias separators inside a wikilink target
+const UNSAFE_WIKILINK_TARGET = /[#^|[\]]/;
 
 export function getListUrl(list: HardcoverList): string {
 	return `${HARDCOVER_URL}/@${list.user.username}/lists/${list.slug}`;
@@ -41,10 +51,16 @@ export function buildListEntry(
 	if (!book) return null;
 
 	const title = fileUtils.normalizeText(book.title);
-	const noteLinktext = resolveBookNote(book.id);
-	let entry = noteLinktext
-		? `[[${noteLinktext}|${sanitizeWikilinkAlias(title)}]]`
-		: fileUtils.escapeMarkdownCharacters(title);
+	const note = resolveBookNote(book.id);
+	let entry: string;
+	if (!note) {
+		entry = fileUtils.escapeMarkdownCharacters(title);
+	} else if (UNSAFE_WIKILINK_TARGET.test(note.linktext)) {
+		// a wikilink to this filename would not resolve, so use a markdown link with an encoded path
+		entry = `[${fileUtils.escapeMarkdownCharacters(title)}](${encodeURI(note.path).replace(/#/g, "%23")})`;
+	} else {
+		entry = `[[${note.linktext}|${sanitizeWikilinkAlias(title)}]]`;
+	}
 
 	if (book.slug) {
 		entry += ` ([Hardcover](${HARDCOVER_URL}/${HARDCOVER_BOOKS_ROUTE}/${book.slug}))`;

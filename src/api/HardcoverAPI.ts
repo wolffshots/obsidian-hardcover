@@ -374,7 +374,8 @@ export class HardcoverAPI {
 	`;
 
 		const where: Record<string, unknown> = {
-			user: { username: { _eq: username } },
+			// usernames are matched without case; escape the LIKE wildcards so the match stays exact
+			user: { username: { _ilike: username.replace(/[\\%_]/g, "\\$&") } },
 		};
 		if (slug) {
 			where.slug = { _eq: slug };

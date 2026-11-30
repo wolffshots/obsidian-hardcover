@@ -127,7 +127,10 @@ describe("ListNoteBuilder", () => {
 		const body = buildListBody(
 			list,
 			listBooks.slice(0, 2),
-			(bookId) => (bookId === 369692 ? "HardcoverBooks/Mistborn (2006)" : null),
+			(bookId) =>
+				bookId === 369692
+					? { linktext: "HardcoverBooks/Mistborn (2006)", path: "HardcoverBooks/Mistborn (2006).md" }
+					: null,
 			fileUtils,
 		);
 		expect(body).toContain(
@@ -140,10 +143,21 @@ describe("ListNoteBuilder", () => {
 		const body = buildListBody(
 			list,
 			[{ position: 0, book: { id: 5, title: "A | B [C]", slug: "a-b-c", release_year: null } }],
-			() => "A B C",
+			() => ({ linktext: "A B C", path: "A B C.md" }),
 			fileUtils,
 		);
 		expect(body).toContain("1. [[A B C|A B C]] ([Hardcover](");
+	});
+
+	it("uses an encoded markdown link when the note name would break a wikilink", () => {
+		const body = buildListBody(
+			list,
+			[{ position: 0, book: { id: 7, title: "Leviathan Wakes", slug: "lw", release_year: null } }],
+			() => ({ linktext: "Books/Expanse #1", path: "Books/Expanse #1.md" }),
+			fileUtils,
+		);
+		expect(body).toContain("1. [Leviathan Wakes](Books/Expanse%20%231.md) ([Hardcover](");
+		expect(body).not.toContain("[[");
 	});
 
 	it("writes an author without a slug as plain text", () => {

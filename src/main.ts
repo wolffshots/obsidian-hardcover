@@ -20,7 +20,12 @@ export default class ObsidianHardcover extends Plugin {
 	fileUtils: FileUtils;
 	syncService: SyncService;
 	listSyncService: ListSyncService;
-	isLibrarySyncRunning = false;
+	// a counter, because a debug sync and a full sync can overlap
+	private runningLibrarySyncs = 0;
+
+	get isLibrarySyncRunning(): boolean {
+		return this.runningLibrarySyncs > 0;
+	}
 	envUtils: EnvUtils;
 
 	async onload() {
@@ -211,13 +216,13 @@ export default class ObsidianHardcover extends Plugin {
 
 	// runs a library sync, then syncs the lists so they link to the book notes it created
 	private async runLibrarySync(sync: () => Promise<void>): Promise<void> {
-		this.isLibrarySyncRunning = true;
+		this.runningLibrarySyncs++;
 		try {
 			await sync();
 		} catch (error) {
 			console.error("Sync failed:", error);
 		} finally {
-			this.isLibrarySyncRunning = false;
+			this.runningLibrarySyncs--;
 		}
 
 		try {

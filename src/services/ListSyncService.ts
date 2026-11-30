@@ -160,8 +160,10 @@ export class ListSyncService {
 				}
 			}
 
-			// keep only the lists that are still configured, so a rebuild never brings back a removed list
-			this.fetchedLists = fetched;
+			// keep only the lists that are still configured, so a rebuild never brings back a removed list.
+			// After a failure, keep the earlier data too, so a short API outage does not stop the rebuilds
+			this.fetchedLists =
+				failed.length > 0 ? new Map([...this.fetchedLists, ...fetched]) : fetched;
 		} finally {
 			notice.hide();
 		}
@@ -213,10 +215,14 @@ export class ListSyncService {
 					source.username,
 					source.slug,
 				);
-				if (found.length === 0) {
+				// a profile means the public lists of that user, even when it is your own profile
+				const selected = source.slug
+					? found
+					: selectListsByScope(found, "public");
+				if (selected.length === 0) {
 					failed.push(`${label} (not found or private)`);
 				}
-				lists.push(...found);
+				lists.push(...selected);
 			} catch (error) {
 				console.error(`Failed to fetch ${label}:`, error);
 				failed.push(label);
@@ -266,16 +272,9 @@ export class ListSyncService {
 	): Promise<Map<number, TFile>> {
 		const index = new Map<number, TFile>();
 		for (const file of this.plugin.noteService.getMarkdownFiles(folder)) {
-			let id: unknown =
-				this.plugin.app.metadataCache.getFileCache(file)?.frontmatter?.[key];
-			if (typeof id !== "number") {
-				// the metadata cache can lag behind a note that was just created, so read the file itself
-				id = readFrontmatterNumber(
-					await this.plugin.app.vault.cachedRead(file),
-					key,
-				);
-			}
-			if (typeof id === "number" && !index.has(id)) {
+			// the metadata cache can lag behind a note that was just created, so readId falls back to the file
+			const id = await this.readId(file, key);
+			if (id !== null && !index.has(id)) {
 				index.set(id, file);
 			}
 		}
@@ -291,20 +290,24 @@ export class ListSyncService {
 		const { vault, fileManager, metadataCache } = this.plugin.app;
 		const fileUtils = this.plugin.fileUtils;
 		const ownerFolder = `${listFolder}/${fileUtils.sanitizeFolderName(`@${list.user.username}`)}`;
-		const notePath =
-			existingFile?.path ??
-			`${ownerFolder}/${fileUtils.sanitizeFilename(fileUtils.normalizeText(list.name)) || String(list.id)}.md`;
+		const target = existingFile
+			? { path: existingFile.path, file: existingFile }
+			: await this.resolveNewListNotePath(list, ownerFolder);
+		const notePath = target.path;
 
 		// always a wikilink to the synced book note, whatever the vault link settings are
 		const resolveBookNote: BookNoteResolver = (bookId) => {
 			const bookFile = bookNoteIndex.get(bookId);
 			if (!bookFile) return null;
-			return metadataCache.fileToLinktext(bookFile, notePath, true);
+			return {
+				linktext: metadataCache.fileToLinktext(bookFile, notePath, true),
+				path: bookFile.path,
+			};
 		};
 
 		const newBody = buildListBody(list, books, resolveBookNote, fileUtils);
 
-		let file = existingFile ?? vault.getFileByPath(notePath);
+		let file = target.file;
 		if (file) {
 			const existingContent = await vault.read(file);
 			const newContent = composeListNote(existingContent, newBody);
@@ -319,5 +322,53 @@ export class ListSyncService {
 		await fileManager.processFrontMatter(file, (frontmatter) => {
 			Object.assign(frontmatter, buildListFrontmatter(list));
 		});
+	}
+
+	/**
+	 * Picks the path of a list note that the index did not find.
+	 * A file already at the path is used only when it belongs to this list, so a note the user wrote,
+	 * or the note of another list with the same name, is never overwritten. Names are compared without case
+	 * because Windows and macOS file systems ignore case.
+	 */
+	private async resolveNewListNotePath(
+		list: HardcoverList,
+		ownerFolder: string,
+	): Promise<{ path: string; file: TFile | null }> {
+		const fileUtils = this.plugin.fileUtils;
+		const baseName =
+			fileUtils.sanitizeFilename(fileUtils.normalizeText(list.name)) ||
+			String(list.id);
+		const candidates = [
+			`${ownerFolder}/${baseName}.md`,
+			`${ownerFolder}/${baseName} (${list.id}).md`,
+		];
+		const existing = this.plugin.noteService.getMarkdownFiles(ownerFolder);
+
+		for (const candidate of candidates) {
+			const match = existing.find(
+				(file) => file.path.toLowerCase() === candidate.toLowerCase(),
+			);
+			if (!match) {
+				return { path: candidate, file: null };
+			}
+			if ((await this.readId(match, "hardcoverListId")) === list.id) {
+				return { path: match.path, file: match };
+			}
+		}
+
+		throw new Error(
+			`Cannot create a note for list ${list.name}: ${candidates.join(" and ")} already exist`,
+		);
+	}
+
+	// reads a numeric frontmatter property, from the metadata cache or from the file when the cache lags behind
+	private async readId(file: TFile, key: string): Promise<number | null> {
+		const cached: unknown =
+			this.plugin.app.metadataCache.getFileCache(file)?.frontmatter?.[key];
+		if (typeof cached === "number") return cached;
+		return readFrontmatterNumber(
+			await this.plugin.app.vault.cachedRead(file),
+			key,
+		);
 	}
 }

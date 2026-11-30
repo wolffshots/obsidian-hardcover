@@ -412,4 +412,64 @@ describe("ListSyncService lifecycle", () => {
 			expect(plugin.hardcoverAPI.fetchMyLists).toHaveBeenCalledTimes(1);
 		});
 	});
+
+	describe("note names", () => {
+		it("gives two lists with the same file name separate notes", async () => {
+			const twin = { ...cosmere, id: 9, name: "Sanderson Cosmere Reading Order?" };
+			plugin.hardcoverAPI.fetchListsByOwner.mockResolvedValue([cosmere, twin]);
+
+			await service.startListSync();
+			await service.startListSync();
+
+			const twinNote = "HardcoverLists/@jadon/Sanderson Cosmere Reading Order (9).md";
+			expect(vault.filesIn("HardcoverLists")).toHaveLength(2);
+			expect(listNote()).toContain("hardcoverListId: 382114");
+			expect(vault.content(twinNote)).toContain("hardcoverListId: 9");
+		});
+
+		it("never overwrites a note the user wrote at the same path", async () => {
+			vault.add(LIST_NOTE, "My own notes about this list\n");
+
+			await service.startListSync();
+
+			expect(listNote()).toBe("My own notes about this list\n");
+			expect(
+				vault.content("HardcoverLists/@jadon/Sanderson Cosmere Reading Order (382114).md"),
+			).toContain("hardcoverListId: 382114");
+		});
+
+		it("matches an existing file name without case", async () => {
+			const lowerCaseNote = "HardcoverLists/@jadon/sanderson cosmere reading order.md";
+			vault.add(lowerCaseNote, "mine\n");
+
+			await service.startListSync();
+
+			expect(vault.content(lowerCaseNote)).toBe("mine\n");
+			expect(vault.filesIn("HardcoverLists")).toHaveLength(2);
+		});
+	});
+
+	it("syncs only public lists for a profile entry, even your own", async () => {
+		settings.listSync.sources = ["@jadon"];
+		plugin.hardcoverAPI.fetchListsByOwner.mockResolvedValue([cosmere, privateList]);
+
+		await service.startListSync();
+
+		expect(vault.files.has(LIST_NOTE)).toBe(true);
+		expect(vault.files.has(PRIVATE_LIST_NOTE)).toBe(false);
+	});
+
+	it("keeps rebuilding list notes after a failed sync", async () => {
+		jest.spyOn(console, "error").mockImplementation(() => {});
+		vault.add(MISTBORN_NOTE, bookNote(369692));
+		await service.startListSync();
+
+		plugin.hardcoverAPI.fetchListsByOwner.mockRejectedValueOnce(new Error("offline"));
+		await service.syncAfterLibrarySync();
+
+		service.onVaultChange(vault.remove(MISTBORN_NOTE));
+		await flushVaultChange();
+
+		expect(listNote()).not.toContain("[[");
+	});
 });
