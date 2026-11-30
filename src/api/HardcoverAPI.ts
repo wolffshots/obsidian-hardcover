@@ -11,6 +11,10 @@ import {
 	BooksCountResponse,
 	UserLibraryInfoResponse,
 	UserListsResponse,
+	HardcoverList,
+	HardcoverListBook,
+	ListsQueryResponse,
+	ListBooksQueryResponse,
 } from "../types";
 import { GetUserIdResponse, GraphQLResponse, HardcoverUser } from "src/types";
 import { QueryBuilder } from "./QueryBuilder";
@@ -325,6 +329,110 @@ export class HardcoverAPI {
 		}
 
 		return lists;
+	}
+
+	// fetches every list of the user that owns the API key, private lists included
+	async fetchMyLists(): Promise<HardcoverList[]> {
+		const query = `
+			query GetMyUsername {
+				me {
+					username
+				}
+			}
+		`;
+		const data = await this.graphqlRequest<{
+			me: Array<{ username: string }>;
+		}>(query);
+		const username = data.me[0]?.username;
+		if (!username) {
+			throw new Error("No username found in response");
+		}
+
+		return this.fetchListsByOwner(username);
+	}
+
+	// fetches one list by owner and slug, or every list the owner has when slug is missing
+	async fetchListsByOwner(
+		username: string,
+		slug?: string,
+	): Promise<HardcoverList[]> {
+		const query = `
+		query GetListsByOwner($where: lists_bool_exp!, $offset: Int!) {
+			lists(where: $where, limit: ${LISTS_PAGE_SIZE}, offset: $offset, order_by: {id: asc}) {
+				id
+				name
+				slug
+				description
+				ranked
+				books_count
+				privacy_setting_id
+				user {
+					username
+				}
+			}
+		}
+	`;
+
+		const where: Record<string, unknown> = {
+			// usernames are matched without case; escape the LIKE wildcards so the match stays exact
+			user: { username: { _ilike: username.replace(/[\\%_]/g, "\\$&") } },
+		};
+		if (slug) {
+			where.slug = { _eq: slug };
+		}
+
+		const lists: HardcoverList[] = [];
+		for (let offset = 0; ; offset += LISTS_PAGE_SIZE) {
+			const data = await this.graphqlRequest<ListsQueryResponse>(query, {
+				where,
+				offset,
+			});
+			const page = data.lists || [];
+			lists.push(...page);
+
+			if (page.length < LISTS_PAGE_SIZE) {
+				break;
+			}
+		}
+
+		return lists;
+	}
+
+	// fetches the books of a list in list order
+	async fetchListBooks(listId: number): Promise<HardcoverListBook[]> {
+		// nested list_books is capped at 100 rows, so page through them
+		const query = `
+		query GetListBooks($listId: Int!, $offset: Int!) {
+			lists(where: {id: {_eq: $listId}}) {
+				list_books(limit: ${LISTS_PAGE_SIZE}, offset: $offset, order_by: [{position: asc}, {id: asc}]) {
+					position
+					book {
+						id
+						title
+						slug
+						release_year
+						cached_contributors
+					}
+				}
+			}
+		}
+	`;
+
+		const books: HardcoverListBook[] = [];
+		for (let offset = 0; ; offset += LISTS_PAGE_SIZE) {
+			const data = await this.graphqlRequest<ListBooksQueryResponse>(query, {
+				listId,
+				offset,
+			});
+			const page = data.lists?.[0]?.list_books || [];
+			books.push(...page);
+
+			if (page.length < LISTS_PAGE_SIZE) {
+				break;
+			}
+		}
+
+		return books;
 	}
 
 	async fetchUserId(): Promise<HardcoverUser | undefined> {

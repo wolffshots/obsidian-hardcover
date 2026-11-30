@@ -286,6 +286,27 @@ By default, the plugin automatically moves and renames notes to match your group
 
 - **Multiple series**: Books in multiple series use the first series Hardcover provides for grouping, to avoid duplicate notes.
 
+## List Sync
+
+The plugin can also sync Hardcover lists. List sync is off by default.
+
+1. In the **Lists** settings section, turn on **Sync lists**.
+2. In **Lists to include**, choose which lists to sync:
+   - **All my lists**: all of your own lists
+   - **My public lists**: only your public lists
+   - **My private lists**: only your private lists (followers-only lists count as private)
+   - **Specific lists**: only the lists in **Lists to sync**, one entry per line. Use a list URL, such as `https://hardcover.app/@user/lists/list-name`, for one list. Use a profile, such as `@user`, for every public list of that user. This also works for other users' lists.
+3. Set the **Lists folder** (default `HardcoverLists`). Each list owner gets a subfolder.
+4. Click **Sync lists**, or run the "Sync lists" command.
+
+Each list becomes one note with the books in list order (a numbered list for ranked lists). Books that are in your synced library get a wikilink to their book note. Every book also gets a separate link to its Hardcover page, and authors link to their Hardcover pages. Content below the delimiter in a list note is kept between syncs.
+
+List notes stay in step with your book notes:
+
+- After every library sync, the lists are synced again, so books that just got a note get a wikilink.
+- When you rename, move or delete a book note, the list notes are rebuilt from the lists fetched in this session, without new API calls. After you restart Obsidian, this starts again with the next sync.
+- If a list is renamed on Hardcover, its existing note is updated in place. If you delete a list note, it comes back at the next list sync.
+
 ## Note Format
 
 Each synced book creates a note with:

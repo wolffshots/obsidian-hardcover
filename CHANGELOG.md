@@ -1,5 +1,9 @@
 # Changelog
 
+### Added
+
+- List sync, off by default. Turn it on in the new Lists settings section and choose all of your lists, only public or private ones, or specific lists by URL (or a profile like `@user` for all of that user's public lists). Then run "Sync lists". Each list gets its own note with its books in list order. Books that are in your synced library get a wikilink to their book note. Every book also gets a link to its Hardcover page, and authors link to their Hardcover pages. Content below the delimiter in a list note is kept between syncs. Lists sync again after every library sync, and list notes are rebuilt when you rename, move or delete a book note.
+
 ## 2.3.1
 
 ### Fixed

@@ -3,6 +3,7 @@ import { HardcoverAPI } from "src/api/HardcoverAPI";
 import SettingsTab from "./views/SettingsTab";
 import { PluginSettings } from "./types";
 import { SyncService } from "./services/SyncService";
+import { ListSyncService } from "./services/ListSyncService";
 import { MetadataService } from "./services/MetadataService";
 import { FileUtils } from "./utils/FileUtils";
 import { NoteService } from "./services/NoteService";
@@ -18,6 +19,13 @@ export default class ObsidianHardcover extends Plugin {
 	noteService: NoteService;
 	fileUtils: FileUtils;
 	syncService: SyncService;
+	listSyncService: ListSyncService;
+	// a counter, because a debug sync and a full sync can overlap
+	private runningLibrarySyncs = 0;
+
+	get isLibrarySyncRunning(): boolean {
+		return this.runningLibrarySyncs > 0;
+	}
 	envUtils: EnvUtils;
 
 	async onload() {
@@ -36,6 +44,7 @@ export default class ObsidianHardcover extends Plugin {
 
 		// Instantiate main service
 		this.syncService = new SyncService(this);
+		this.listSyncService = new ListSyncService(this);
 
 		// Add command palette command
 		this.addCommand({
@@ -46,15 +55,37 @@ export default class ObsidianHardcover extends Plugin {
 			},
 		});
 
+		this.addCommand({
+			id: "sync-hardcover-lists",
+			name: "Sync lists",
+			callback: () => {
+				void this.triggerListSync();
+			},
+		});
+
 		this.addRibbonIcon("book", "Sync Hardcover library", () => {
 			void this.triggerSync();
 		});
+
+		// keep list notes pointing at existing book notes when book notes are renamed, moved or deleted
+		this.registerEvent(
+			this.app.vault.on("rename", (file, oldPath) =>
+				this.listSyncService.onVaultChange(file, oldPath),
+			),
+		);
+		this.registerEvent(
+			this.app.vault.on("delete", (file) =>
+				this.listSyncService.onVaultChange(file),
+			),
+		);
 
 		// Add a settings tab to configure the plugin
 		this.addSettingTab(new SettingsTab(this.app, this));
 	}
 
-	onunload() {}
+	onunload() {
+		this.listSyncService?.cancelPendingWork();
+	}
 
 	async getApiKey(): Promise<string | null> {
 		// try to get API key from .env file
@@ -80,6 +111,11 @@ export default class ObsidianHardcover extends Plugin {
 
 		// ensure settings exist before service initialization
 		this.settings = Object.assign({}, DEFAULT_SETTINGS, savedData);
+		// fill list sync options that an older saved object does not have
+		this.settings.listSync = {
+			...DEFAULT_SETTINGS.listSync,
+			...savedData?.listSync,
+		};
 
 		// check if migration is needed
 		if (savedData) {
@@ -169,10 +205,47 @@ export default class ObsidianHardcover extends Plugin {
 			return;
 		}
 
+		await this.runLibrarySync(() => this.syncService.startSync(options));
+	}
+
+	async triggerSyncBooksByIds(bookIdsInput: string): Promise<void> {
+		await this.runLibrarySync(() =>
+			this.syncService.syncBooksByIds(bookIdsInput),
+		);
+	}
+
+	// runs a library sync, then syncs the lists so they link to the book notes it created
+	private async runLibrarySync(sync: () => Promise<void>): Promise<void> {
+		this.runningLibrarySyncs++;
 		try {
-			await this.syncService.startSync(options);
+			await sync();
 		} catch (error) {
 			console.error("Sync failed:", error);
+		} finally {
+			this.runningLibrarySyncs--;
+		}
+
+		try {
+			await this.listSyncService.syncAfterLibrarySync();
+		} catch (error) {
+			console.error("List sync after library sync failed:", error);
+		}
+	}
+
+	async triggerListSync(): Promise<void> {
+		const apiKey = await this.getApiKey();
+		if (!apiKey || apiKey.trim() === "") {
+			new Notice(
+				"Please enter your Hardcover API key in the settings or in a .env file.",
+			);
+			return;
+		}
+
+		try {
+			await this.listSyncService.startListSync();
+		} catch (error) {
+			console.error("List sync failed:", error);
+			new Notice(`List sync failed: ${error.message}`);
 		}
 	}
 }

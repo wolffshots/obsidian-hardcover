@@ -90,7 +90,7 @@ export interface HardcoverCachedImage {
 
 export interface HardcoverContributor {
 	contribution: string | null;
-	author: { name: string } | null;
+	author: { name: string; slug?: string | null } | null;
 }
 
 export interface HardcoverUserBooksReads {
@@ -109,6 +109,41 @@ export interface UserList {
 	name: string;
 	list_books: Array<{
 		book_id: number;
+	}>;
+}
+
+export interface HardcoverList {
+	id: number;
+	name: string;
+	slug: string;
+	description: string | null;
+	ranked: boolean;
+	books_count: number;
+	// 1 public, 2 followers only, 3 private
+	privacy_setting_id: number;
+	user: {
+		username: string;
+	};
+}
+
+export interface HardcoverListBook {
+	position: number | null;
+	book: {
+		id: number;
+		title: string;
+		slug: string | null;
+		release_year: number | null;
+		cached_contributors?: HardcoverContributor[];
+	} | null;
+}
+
+export interface ListsQueryResponse {
+	lists: HardcoverList[];
+}
+
+export interface ListBooksQueryResponse {
+	lists: Array<{
+		list_books: HardcoverListBook[];
 	}>;
 }
 

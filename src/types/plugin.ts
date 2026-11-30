@@ -45,6 +45,19 @@ export interface PluginSettings {
 	targetFolder: string;
 	grouping: GroupingSettings;
 	filenameTemplate: string;
+
+	listSync: ListSyncSettings;
+}
+
+// which lists to sync: your own lists by privacy, or the lists in `sources`
+export type ListSyncScope = "all" | "public" | "private" | "specific";
+
+export interface ListSyncSettings {
+	enabled: boolean;
+	scope: ListSyncScope;
+	// only for the "specific" scope: list URLs (https://hardcover.app/@user/lists/slug) or profiles (@user), one per entry
+	sources: string[];
+	folder: string;
 }
 
 export interface FieldConfig {
