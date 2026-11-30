@@ -65,4 +65,8 @@ export const DEFAULT_SETTINGS: PluginSettings = {
 		autoOrganizeFolders: true,
 	},
 	filenameTemplate: DEFAULT_FILENAME_FORMAT,
+	listSync: {
+		sources: [],
+		folder: "HardcoverLists",
+	},
 };

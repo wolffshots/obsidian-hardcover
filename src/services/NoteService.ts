@@ -257,7 +257,7 @@ export class NoteService {
 		return basePath ? `${basePath}/${filename}` : filename;
 	}
 
-	private async ensureFolderExists(folderPath: string): Promise<void> {
+	async ensureFolderExists(folderPath: string): Promise<void> {
 		if (!folderPath) return;
 
 		const folder = this.vault.getFolderByPath(folderPath);
@@ -315,7 +315,7 @@ export class NoteService {
 		}
 	}
 
-	private getMarkdownFiles(folderPath: string): TFile[] {
+	getMarkdownFiles(folderPath: string): TFile[] {
 		const folder = this.vault.getFolderByPath(folderPath);
 		if (!folder) return [];
 

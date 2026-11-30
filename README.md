@@ -286,6 +286,18 @@ By default, the plugin automatically moves and renames notes to match your group
 
 - **Multiple series**: Books in multiple series use the first series Hardcover provides for grouping, to avoid duplicate notes.
 
+## List Sync
+
+The plugin can also sync Hardcover lists, your own or other users' public lists.
+
+1. In the **Lists** settings section, add one entry per line to **Lists to sync**:
+   - a list URL, such as `https://hardcover.app/@user/lists/list-name`, to sync one list
+   - a profile, such as `@user`, to sync every public list of that user
+2. Set the **Lists folder** (default `HardcoverLists`). Each list owner gets a subfolder.
+3. Click **Sync lists**, or run the "Sync lists" command.
+
+Each list becomes one note with the books in list order (a numbered list for ranked lists). Books that are in your synced library link to their book notes. Other books link to their Hardcover page. Content below the delimiter in a list note is kept between syncs.
+
 ## Note Format
 
 Each synced book creates a note with:

@@ -3,6 +3,7 @@ import { HardcoverAPI } from "src/api/HardcoverAPI";
 import SettingsTab from "./views/SettingsTab";
 import { PluginSettings } from "./types";
 import { SyncService } from "./services/SyncService";
+import { ListSyncService } from "./services/ListSyncService";
 import { MetadataService } from "./services/MetadataService";
 import { FileUtils } from "./utils/FileUtils";
 import { NoteService } from "./services/NoteService";
@@ -18,6 +19,7 @@ export default class ObsidianHardcover extends Plugin {
 	noteService: NoteService;
 	fileUtils: FileUtils;
 	syncService: SyncService;
+	listSyncService: ListSyncService;
 	envUtils: EnvUtils;
 
 	async onload() {
@@ -36,6 +38,7 @@ export default class ObsidianHardcover extends Plugin {
 
 		// Instantiate main service
 		this.syncService = new SyncService(this);
+		this.listSyncService = new ListSyncService(this);
 
 		// Add command palette command
 		this.addCommand({
@@ -43,6 +46,14 @@ export default class ObsidianHardcover extends Plugin {
 			name: "Sync library",
 			callback: () => {
 				void this.triggerSync();
+			},
+		});
+
+		this.addCommand({
+			id: "sync-hardcover-lists",
+			name: "Sync lists",
+			callback: () => {
+				void this.triggerListSync();
 			},
 		});
 
@@ -173,6 +184,23 @@ export default class ObsidianHardcover extends Plugin {
 			await this.syncService.startSync(options);
 		} catch (error) {
 			console.error("Sync failed:", error);
+		}
+	}
+
+	async triggerListSync(): Promise<void> {
+		const apiKey = await this.getApiKey();
+		if (!apiKey || apiKey.trim() === "") {
+			new Notice(
+				"Please enter your Hardcover API key in the settings or in a .env file.",
+			);
+			return;
+		}
+
+		try {
+			await this.listSyncService.startListSync();
+		} catch (error) {
+			console.error("List sync failed:", error);
+			new Notice(`List sync failed: ${error.message}`);
 		}
 	}
 }

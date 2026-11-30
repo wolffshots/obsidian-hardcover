@@ -112,6 +112,39 @@ export interface UserList {
 	}>;
 }
 
+export interface HardcoverList {
+	id: number;
+	name: string;
+	slug: string;
+	description: string | null;
+	ranked: boolean;
+	books_count: number;
+	user: {
+		username: string;
+	};
+}
+
+export interface HardcoverListBook {
+	position: number | null;
+	book: {
+		id: number;
+		title: string;
+		slug: string | null;
+		release_year: number | null;
+		cached_contributors?: HardcoverContributor[];
+	} | null;
+}
+
+export interface ListsQueryResponse {
+	lists: HardcoverList[];
+}
+
+export interface ListBooksQueryResponse {
+	lists: Array<{
+		list_books: HardcoverListBook[];
+	}>;
+}
+
 export interface ReadingJournalQuote {
 	entry: string;
 }

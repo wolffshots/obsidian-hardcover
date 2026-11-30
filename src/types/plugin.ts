@@ -45,6 +45,14 @@ export interface PluginSettings {
 	targetFolder: string;
 	grouping: GroupingSettings;
 	filenameTemplate: string;
+
+	listSync: ListSyncSettings;
+}
+
+export interface ListSyncSettings {
+	// list URLs (https://hardcover.app/@user/lists/slug) or profiles (@user), one per entry
+	sources: string[];
+	folder: string;
 }
 
 export interface FieldConfig {

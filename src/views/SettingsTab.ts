@@ -14,6 +14,7 @@ import { getLastSyncTimestampSettingDefinition } from "./settings/LastSyncSettin
 import { getGroupingSettingDefinitions } from "./settings/GroupingSettings";
 import { getNoteTemplateSettingDefinitions } from "./settings/NoteTemplateSettings";
 import { getStatusMappingSettingDefinition } from "./settings/StatusMappingSettings";
+import { getListSyncSettingDefinitions } from "./settings/ListSyncSettings";
 
 export default class SettingsTab extends PluginSettingTab {
 	plugin: ObsidianHardcover;
@@ -80,6 +81,11 @@ export default class SettingsTab extends PluginSettingTab {
 					onSyncComplete: () => this.update(),
 					settingClassName: "obhc-sync-cta",
 				}),
+			},
+			{
+				type: "group",
+				heading: "Lists",
+				items: getListSyncSettingDefinitions(this.plugin),
 			},
 			{
 				type: "group",
