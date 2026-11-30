@@ -124,6 +124,7 @@ const cosmere: HardcoverList = {
 	description: "",
 	ranked: true,
 	books_count: 2,
+	privacy_setting_id: 1,
 	user: { username: "jadon" },
 };
 
@@ -137,6 +138,15 @@ const cosmereBooks: HardcoverListBook[] = [
 		book: { id: 602482, title: "Tress of the Emerald Sea", slug: "tress-of-the-emerald-sea", release_year: 2023 },
 	},
 ];
+
+const privateList: HardcoverList = {
+	...cosmere,
+	id: 5,
+	name: "Secret Picks",
+	slug: "secret-picks",
+	privacy_setting_id: 3,
+};
+const PRIVATE_LIST_NOTE = "HardcoverLists/@jadon/Secret Picks.md";
 
 const LIST_NOTE = "HardcoverLists/@jadon/Sanderson Cosmere Reading Order.md";
 const MISTBORN_NOTE = "HardcoverBooks/Mistborn (2006).md";
@@ -159,6 +169,8 @@ describe("ListSyncService lifecycle", () => {
 		vault = new FakeVault();
 		settings = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
 		settings.listSync = {
+			enabled: true,
+			scope: "specific",
 			sources: ["https://hardcover.app/@jadon/lists/sanderson-cosmere-reading-order"],
 			folder: "HardcoverLists",
 		};
@@ -178,6 +190,7 @@ describe("ListSyncService lifecycle", () => {
 			},
 			hardcoverAPI: {
 				fetchListsByOwner: jest.fn(async () => [cosmere]),
+				fetchMyLists: jest.fn(async () => [cosmere, privateList]),
 				fetchListBooks: jest.fn(async () => cosmereBooks),
 			},
 		};
@@ -344,5 +357,59 @@ describe("ListSyncService lifecycle", () => {
 
 		await service.startListSync();
 		expect(vault.files.has(LIST_NOTE)).toBe(true);
+	});
+
+	describe("settings", () => {
+		it("is off by default", () => {
+			expect(DEFAULT_SETTINGS.listSync.enabled).toBe(false);
+		});
+
+		it("does nothing while list sync is off", async () => {
+			vault.add(MISTBORN_NOTE, bookNote(369692));
+			await service.startListSync();
+			const before = listNote();
+
+			settings.listSync.enabled = false;
+			await service.startListSync();
+			await service.syncAfterLibrarySync();
+			service.onVaultChange(vault.remove(MISTBORN_NOTE));
+			await flushVaultChange();
+
+			expect(plugin.hardcoverAPI.fetchListsByOwner).toHaveBeenCalledTimes(1);
+			expect(listNote()).toBe(before);
+		});
+
+		it("syncs all of your own lists", async () => {
+			settings.listSync.scope = "all";
+			await service.startListSync();
+
+			expect(plugin.hardcoverAPI.fetchListsByOwner).not.toHaveBeenCalled();
+			expect(vault.files.has(LIST_NOTE)).toBe(true);
+			expect(vault.files.has(PRIVATE_LIST_NOTE)).toBe(true);
+		});
+
+		it("syncs only your public lists", async () => {
+			settings.listSync.scope = "public";
+			await service.startListSync();
+
+			expect(vault.files.has(LIST_NOTE)).toBe(true);
+			expect(vault.files.has(PRIVATE_LIST_NOTE)).toBe(false);
+		});
+
+		it("syncs only your private lists", async () => {
+			settings.listSync.scope = "private";
+			await service.startListSync();
+
+			expect(vault.files.has(LIST_NOTE)).toBe(false);
+			expect(vault.files.has(PRIVATE_LIST_NOTE)).toBe(true);
+		});
+
+		it("syncs your own lists after a library sync even without list URLs", async () => {
+			settings.listSync.scope = "all";
+			settings.listSync.sources = [];
+			await service.syncAfterLibrarySync();
+
+			expect(plugin.hardcoverAPI.fetchMyLists).toHaveBeenCalledTimes(1);
+		});
 	});
 });

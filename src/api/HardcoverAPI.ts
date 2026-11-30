@@ -331,6 +331,26 @@ export class HardcoverAPI {
 		return lists;
 	}
 
+	// fetches every list of the user that owns the API key, private lists included
+	async fetchMyLists(): Promise<HardcoverList[]> {
+		const query = `
+			query GetMyUsername {
+				me {
+					username
+				}
+			}
+		`;
+		const data = await this.graphqlRequest<{
+			me: Array<{ username: string }>;
+		}>(query);
+		const username = data.me[0]?.username;
+		if (!username) {
+			throw new Error("No username found in response");
+		}
+
+		return this.fetchListsByOwner(username);
+	}
+
 	// fetches one list by owner and slug, or every list the owner has when slug is missing
 	async fetchListsByOwner(
 		username: string,
@@ -345,6 +365,7 @@ export class HardcoverAPI {
 				description
 				ranked
 				books_count
+				privacy_setting_id
 				user {
 					username
 				}

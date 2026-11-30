@@ -119,6 +119,8 @@ export interface HardcoverList {
 	description: string | null;
 	ranked: boolean;
 	books_count: number;
+	// 1 public, 2 followers only, 3 private
+	privacy_setting_id: number;
 	user: {
 		username: string;
 	};

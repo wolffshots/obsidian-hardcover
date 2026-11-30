@@ -66,6 +66,8 @@ export const DEFAULT_SETTINGS: PluginSettings = {
 	},
 	filenameTemplate: DEFAULT_FILENAME_FORMAT,
 	listSync: {
+		enabled: false,
+		scope: "all",
 		sources: [],
 		folder: "HardcoverLists",
 	},

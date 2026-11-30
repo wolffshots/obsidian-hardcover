@@ -85,7 +85,7 @@ export default class SettingsTab extends PluginSettingTab {
 			{
 				type: "group",
 				heading: "Lists",
-				items: getListSyncSettingDefinitions(this.plugin),
+				items: getListSyncSettingDefinitions(this.plugin, () => this.update()),
 			},
 			{
 				type: "group",

@@ -288,13 +288,16 @@ By default, the plugin automatically moves and renames notes to match your group
 
 ## List Sync
 
-The plugin can also sync Hardcover lists, your own or other users' public lists.
+The plugin can also sync Hardcover lists. List sync is off by default.
 
-1. In the **Lists** settings section, add one entry per line to **Lists to sync**:
-   - a list URL, such as `https://hardcover.app/@user/lists/list-name`, to sync one list
-   - a profile, such as `@user`, to sync every public list of that user
-2. Set the **Lists folder** (default `HardcoverLists`). Each list owner gets a subfolder.
-3. Click **Sync lists**, or run the "Sync lists" command.
+1. In the **Lists** settings section, turn on **Sync lists**.
+2. In **Lists to include**, choose which lists to sync:
+   - **All my lists**: all of your own lists
+   - **My public lists**: only your public lists
+   - **My private lists**: only your private lists (followers-only lists count as private)
+   - **Specific lists**: only the lists in **Lists to sync**, one entry per line. Use a list URL, such as `https://hardcover.app/@user/lists/list-name`, for one list. Use a profile, such as `@user`, for every public list of that user. This also works for other users' lists.
+3. Set the **Lists folder** (default `HardcoverLists`). Each list owner gets a subfolder.
+4. Click **Sync lists**, or run the "Sync lists" command.
 
 Each list becomes one note with the books in list order (a numbered list for ranked lists). Books that are in your synced library get a wikilink to their book note. Every book also gets a separate link to its Hardcover page, and authors link to their Hardcover pages. Content below the delimiter in a list note is kept between syncs.
 

@@ -4,7 +4,7 @@ import {
 	HARDCOVER_BOOKS_ROUTE,
 	HARDCOVER_URL,
 } from "src/config/constants";
-import { HardcoverList, HardcoverListBook } from "src/types";
+import { HardcoverList, HardcoverListBook, ListSyncScope } from "src/types";
 import { extractAuthorEntries } from "src/services/metadata/MetadataHelpers";
 import { FileUtils } from "src/utils/FileUtils";
 
@@ -149,4 +149,26 @@ export function composeListNote(
 	return (
 		frontmatterBlock + separator + mergeWithUserContent(newBody, existingBody)
 	);
+}
+
+export const PUBLIC_PRIVACY_SETTING_ID = 1;
+
+// filters your own lists by the privacy that the list sync scope asks for
+export function selectListsByScope(
+	lists: HardcoverList[],
+	scope: ListSyncScope,
+): HardcoverList[] {
+	switch (scope) {
+		case "public":
+			return lists.filter(
+				(list) => list.privacy_setting_id === PUBLIC_PRIVACY_SETTING_ID,
+			);
+		case "private":
+			// followers-only lists are not public, so they count as private
+			return lists.filter(
+				(list) => list.privacy_setting_id !== PUBLIC_PRIVACY_SETTING_ID,
+			);
+		default:
+			return lists;
+	}
 }

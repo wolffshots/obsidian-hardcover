@@ -8,6 +8,7 @@ import {
 	buildListFrontmatter,
 	composeListNote,
 	readFrontmatterNumber,
+	selectListsByScope,
 } from "./list/ListNoteBuilder";
 
 interface FetchedList {
@@ -19,7 +20,7 @@ interface FetchedList {
 const VAULT_CHANGE_DELAY_MS = 2000;
 
 /**
- * Lifecycle of list notes:
+ * Lifecycle of list notes (only while list sync is enabled in settings):
  * - "Sync lists" fetches the lists from Hardcover and writes one note per list.
  * - After every library sync, the lists are synced again, so books that just got a note now get a wikilink.
  * - When a book note is renamed, moved or deleted, the list notes are rebuilt from the lists fetched in this session,
@@ -42,7 +43,8 @@ export class ListSyncService {
 
 	// the library sync changes book notes, so lists are synced again afterwards
 	syncAfterLibrarySync(): Promise<void> {
-		if (!this.hasSources()) {
+		const { enabled, scope } = this.plugin.settings.listSync;
+		if (!enabled || (scope === "specific" && !this.hasSources())) {
 			return Promise.resolve();
 		}
 		return this.enqueue(() => this.syncLists());
@@ -51,6 +53,7 @@ export class ListSyncService {
 	// called by the vault rename and delete events
 	onVaultChange(file: TAbstractFile, oldPath?: string): void {
 		if (!(file instanceof TFile) || file.extension !== "md") return;
+		if (!this.plugin.settings.listSync.enabled) return;
 		if (this.fetchedLists.size === 0) return;
 
 		const bookFolder = normalizePath(this.plugin.settings.targetFolder);
@@ -66,6 +69,7 @@ export class ListSyncService {
 			this.vaultChangeTimer = null;
 			// a library sync moves notes, and it syncs the lists itself when it ends
 			if (this.plugin.isLibrarySyncRunning) return;
+			if (!this.plugin.settings.listSync.enabled) return;
 			void this.enqueue(() => this.rebuildFetchedLists());
 		}, VAULT_CHANGE_DELAY_MS);
 	}
@@ -98,6 +102,11 @@ export class ListSyncService {
 	}
 
 	private async syncLists(): Promise<void> {
+		if (!this.plugin.settings.listSync.enabled) {
+			new Notice("List sync is turned off. Turn it on in the plugin settings.");
+			return;
+		}
+
 		const listFolder = this.getListFolder();
 		if (!listFolder) {
 			new Notice(
@@ -106,45 +115,17 @@ export class ListSyncService {
 			return;
 		}
 
-		const { sources, invalid } = parseListSources(
-			this.plugin.settings.listSync.sources,
-		);
-		if (invalid.length > 0) {
-			new Notice(
-				`Skipped entries that are not Hardcover lists: ${invalid.join(", ")}`,
-			);
-		}
-		if (sources.length === 0) {
-			new Notice("No Hardcover lists to sync. Add a list URL in settings.");
+		const failed: string[] = [];
+		const lists = await this.collectLists(failed);
+		if (lists === null) {
 			return;
 		}
 
 		const notice = new Notice("Syncing Hardcover lists...", 0);
 		let synced = 0;
-		const failed: string[] = [];
 		const fetched = new Map<number, FetchedList>();
 
 		try {
-			const lists: HardcoverList[] = [];
-			for (const source of sources) {
-				const label = source.slug
-					? `@${source.username}/lists/${source.slug}`
-					: `@${source.username}`;
-				try {
-					const found = await this.plugin.hardcoverAPI.fetchListsByOwner(
-						source.username,
-						source.slug,
-					);
-					if (found.length === 0) {
-						failed.push(`${label} (not found or private)`);
-					}
-					lists.push(...found);
-				} catch (error) {
-					console.error(`Failed to fetch ${label}:`, error);
-					failed.push(label);
-				}
-			}
-
 			for (const list of lists) {
 				// a profile entry and a list URL can both point at the same list
 				if (fetched.has(list.id)) continue;
@@ -190,6 +171,58 @@ export class ListSyncService {
 			message += ` Failed: ${failed.join(", ")}. Check the console for details.`;
 		}
 		new Notice(message);
+	}
+
+	// returns the lists that the scope setting selects, or null when there is nothing to sync
+	private async collectLists(
+		failed: string[],
+	): Promise<HardcoverList[] | null> {
+		const { scope } = this.plugin.settings.listSync;
+
+		if (scope !== "specific") {
+			try {
+				const myLists = await this.plugin.hardcoverAPI.fetchMyLists();
+				return selectListsByScope(myLists, scope);
+			} catch (error) {
+				console.error("Failed to fetch your lists:", error);
+				failed.push("your lists");
+				return [];
+			}
+		}
+
+		const { sources, invalid } = parseListSources(
+			this.plugin.settings.listSync.sources,
+		);
+		if (invalid.length > 0) {
+			new Notice(
+				`Skipped entries that are not Hardcover lists: ${invalid.join(", ")}`,
+			);
+		}
+		if (sources.length === 0) {
+			new Notice("No Hardcover lists to sync. Add a list URL in settings.");
+			return null;
+		}
+
+		const lists: HardcoverList[] = [];
+		for (const source of sources) {
+			const label = source.slug
+				? `@${source.username}/lists/${source.slug}`
+				: `@${source.username}`;
+			try {
+				const found = await this.plugin.hardcoverAPI.fetchListsByOwner(
+					source.username,
+					source.slug,
+				);
+				if (found.length === 0) {
+					failed.push(`${label} (not found or private)`);
+				}
+				lists.push(...found);
+			} catch (error) {
+				console.error(`Failed to fetch ${label}:`, error);
+				failed.push(label);
+			}
+		}
+		return lists;
 	}
 
 	// rebuilds the notes of the lists fetched in this session, without API calls

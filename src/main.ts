@@ -106,6 +106,11 @@ export default class ObsidianHardcover extends Plugin {
 
 		// ensure settings exist before service initialization
 		this.settings = Object.assign({}, DEFAULT_SETTINGS, savedData);
+		// fill list sync options that an older saved object does not have
+		this.settings.listSync = {
+			...DEFAULT_SETTINGS.listSync,
+			...savedData?.listSync,
+		};
 
 		// check if migration is needed
 		if (savedData) {

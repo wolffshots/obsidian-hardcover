@@ -8,6 +8,7 @@ import {
 	getListUrl,
 	mergeWithUserContent,
 	readFrontmatterNumber,
+	selectListsByScope,
 } from "./ListNoteBuilder";
 
 jest.mock("obsidian", () => ({
@@ -23,6 +24,7 @@ const list: HardcoverList = {
 	description: "",
 	ranked: true,
 	books_count: 3,
+	privacy_setting_id: 1,
 	user: { username: "jadon" },
 };
 
@@ -221,6 +223,28 @@ describe("ListNoteBuilder", () => {
 
 		it("handles a note that is only frontmatter", () => {
 			expect(composeListNote("---\na: 1\n---", "# New")).toBe("---\na: 1\n---\n# New\n");
+		});
+	});
+
+	describe("selectListsByScope", () => {
+		const lists = [1, 2, 3].map((privacy) => ({
+			...list,
+			id: privacy,
+			privacy_setting_id: privacy,
+		}));
+		const ids = (selected: HardcoverList[]) => selected.map((l) => l.id);
+
+		it("keeps every list for all and specific", () => {
+			expect(ids(selectListsByScope(lists, "all"))).toEqual([1, 2, 3]);
+			expect(ids(selectListsByScope(lists, "specific"))).toEqual([1, 2, 3]);
+		});
+
+		it("keeps only public lists", () => {
+			expect(ids(selectListsByScope(lists, "public"))).toEqual([1]);
+		});
+
+		it("treats followers-only lists as private", () => {
+			expect(ids(selectListsByScope(lists, "private"))).toEqual([2, 3]);
 		});
 	});
 });
