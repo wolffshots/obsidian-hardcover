@@ -63,7 +63,7 @@ function configureListSyncButtonSetting(
 	setting
 		.setName("Sync Hardcover lists")
 		.setDesc(
-			"Create or update one note per list, with books in list order. Books that are in your synced library link to their book notes.",
+			"Create or update one note per list, with books in list order. Books that are in your synced library get a wikilink to their book note. Every book and author also links to Hardcover.",
 		);
 
 	setting.addButton((btn) => {

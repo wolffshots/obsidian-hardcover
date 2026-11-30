@@ -90,7 +90,7 @@ export interface HardcoverCachedImage {
 
 export interface HardcoverContributor {
 	contribution: string | null;
-	author: { name: string } | null;
+	author: { name: string; slug?: string | null } | null;
 }
 
 export interface HardcoverUserBooksReads {

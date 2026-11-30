@@ -18,15 +18,20 @@ function capitalizeFirstLetter(text: string): string {
 	return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-export function extractAuthors(
+export interface AuthorEntry {
+	name: string;
+	slug: string | null;
+}
+
+export function extractAuthorEntries(
 	contributorsData: HardcoverContributor[],
-): string[] {
+): AuthorEntry[] {
 	if (!contributorsData || !Array.isArray(contributorsData)) {
 		return [];
 	}
 
 	// filter for authors (null/empty contribution or explicitly "Author")
-	const authors = contributorsData
+	return contributorsData
 		.filter(
 			(item) =>
 				!item.contribution ||
@@ -34,11 +39,18 @@ export function extractAuthors(
 				item.contribution === "Author" ||
 				hasNameAsRole(contributorsData), // treat as author
 		)
-		.map((item) => item.author?.name)
-		.filter((name): name is string => !!name) // remove any undefined/null names
+		.filter((item) => !!item.author?.name) // remove any undefined/null names
+		.map((item) => ({
+			name: item.author!.name,
+			slug: item.author!.slug ?? null,
+		}))
 		.slice(0, 5); // limit to 5 authors
+}
 
-	return authors;
+export function extractAuthors(
+	contributorsData: HardcoverContributor[],
+): string[] {
+	return extractAuthorEntries(contributorsData).map((author) => author.name);
 }
 
 export function extractContributors(

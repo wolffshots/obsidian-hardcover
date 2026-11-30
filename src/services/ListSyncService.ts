@@ -3,7 +3,7 @@ import ObsidianHardcover from "src/main";
 import { HardcoverList } from "src/types";
 import { parseListSources } from "src/utils/ListSource";
 import {
-	BookLinkResolver,
+	BookNoteResolver,
 	buildListBody,
 	buildListFrontmatter,
 	mergeWithUserContent,
@@ -120,18 +120,18 @@ export class ListSyncService {
 			existingFile?.path ??
 			`${ownerFolder}/${fileUtils.sanitizeFilename(fileUtils.normalizeText(list.name)) || String(list.id)}.md`;
 
-		const resolveBookLink: BookLinkResolver = (bookId, title) => {
+		// always a wikilink to the synced book note, whatever the vault link settings are
+		const resolveBookNote: BookNoteResolver = (bookId) => {
 			const bookFile = bookNoteIndex.get(bookId);
 			if (!bookFile) return null;
-			return this.plugin.app.fileManager.generateMarkdownLink(
+			return this.plugin.app.metadataCache.fileToLinktext(
 				bookFile,
 				notePath,
-				undefined,
-				title,
+				true,
 			);
 		};
 
-		const newBody = buildListBody(list, listBooks, resolveBookLink, fileUtils);
+		const newBody = buildListBody(list, listBooks, resolveBookNote, fileUtils);
 		const frontmatterData = buildListFrontmatter(list);
 
 		let file = existingFile ?? this.plugin.app.vault.getFileByPath(notePath);

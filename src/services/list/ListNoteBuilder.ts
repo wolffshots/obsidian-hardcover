@@ -1,10 +1,15 @@
-import { CONTENT_DELIMITER, HARDCOVER_BOOKS_ROUTE, HARDCOVER_URL } from "src/config/constants";
+import {
+	CONTENT_DELIMITER,
+	HARDCOVER_AUTHORS_ROUTE,
+	HARDCOVER_BOOKS_ROUTE,
+	HARDCOVER_URL,
+} from "src/config/constants";
 import { HardcoverList, HardcoverListBook } from "src/types";
-import { extractAuthors } from "src/services/metadata/MetadataHelpers";
+import { extractAuthorEntries } from "src/services/metadata/MetadataHelpers";
 import { FileUtils } from "src/utils/FileUtils";
 
-// returns a link to the book note for a Hardcover book id, or null when the book has no note
-export type BookLinkResolver = (bookId: number, title: string) => string | null;
+// returns the link text of the synced book note for a Hardcover book id, or null when the vault has no note for it
+export type BookNoteResolver = (bookId: number) => string | null;
 
 export function getListUrl(list: HardcoverList): string {
 	return `${HARDCOVER_URL}/@${list.user.username}/lists/${list.slug}`;
@@ -22,24 +27,39 @@ export function buildListFrontmatter(
 	};
 }
 
+// characters that would break the alias of a wikilink
+function sanitizeWikilinkAlias(text: string): string {
+	return text.replace(/[|[\]]/g, " ").replace(/\s+/g, " ").trim();
+}
+
 export function buildListEntry(
 	listBook: HardcoverListBook,
-	resolveBookLink: BookLinkResolver,
+	resolveBookNote: BookNoteResolver,
 	fileUtils: FileUtils,
 ): string | null {
 	const book = listBook.book;
 	if (!book) return null;
 
 	const title = fileUtils.normalizeText(book.title);
-	let entry =
-		resolveBookLink(book.id, title) ??
-		(book.slug
-			? `[${fileUtils.escapeMarkdownCharacters(title)}](${HARDCOVER_URL}/${HARDCOVER_BOOKS_ROUTE}/${book.slug})`
-			: fileUtils.escapeMarkdownCharacters(title));
+	const noteLinktext = resolveBookNote(book.id);
+	let entry = noteLinktext
+		? `[[${noteLinktext}|${sanitizeWikilinkAlias(title)}]]`
+		: fileUtils.escapeMarkdownCharacters(title);
 
-	const authors = extractAuthors(book.cached_contributors ?? []);
+	if (book.slug) {
+		entry += ` ([Hardcover](${HARDCOVER_URL}/${HARDCOVER_BOOKS_ROUTE}/${book.slug}))`;
+	}
+
+	const authors = extractAuthorEntries(book.cached_contributors ?? []).map(
+		(author) => {
+			const name = fileUtils.escapeMarkdownCharacters(author.name);
+			return author.slug
+				? `[${name}](${HARDCOVER_URL}/${HARDCOVER_AUTHORS_ROUTE}/${author.slug})`
+				: name;
+		},
+	);
 	if (authors.length > 0) {
-		entry += ` by ${fileUtils.escapeMarkdownCharacters(authors.join(", "))}`;
+		entry += ` by ${authors.join(", ")}`;
 	}
 	if (book.release_year) {
 		entry += ` (${book.release_year})`;
@@ -51,7 +71,7 @@ export function buildListEntry(
 export function buildListBody(
 	list: HardcoverList,
 	listBooks: HardcoverListBook[],
-	resolveBookLink: BookLinkResolver,
+	resolveBookNote: BookNoteResolver,
 	fileUtils: FileUtils,
 ): string {
 	const lines: string[] = [`# ${list.name}`, ""];
@@ -67,7 +87,7 @@ export function buildListBody(
 	);
 
 	const entries = listBooks
-		.map((listBook) => buildListEntry(listBook, resolveBookLink, fileUtils))
+		.map((listBook) => buildListEntry(listBook, resolveBookNote, fileUtils))
 		.filter((entry): entry is string => entry !== null);
 
 	entries.forEach((entry, index) => {

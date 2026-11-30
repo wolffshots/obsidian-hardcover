@@ -33,7 +33,10 @@ const listBooks: HardcoverListBook[] = [
 			slug: "mistborn",
 			release_year: 2006,
 			cached_contributors: [
-				{ author: { name: "Brandon Sanderson" }, contribution: null },
+				{
+					author: { name: "Brandon Sanderson", slug: "brandon-sanderson" },
+					contribution: null,
+				},
 			],
 		},
 	},
@@ -45,8 +48,14 @@ const listBooks: HardcoverListBook[] = [
 			slug: "tress-of-the-emerald-sea",
 			release_year: 2023,
 			cached_contributors: [
-				{ author: { name: "Brandon Sanderson" }, contribution: null },
-				{ author: { name: "Howard Lyon" }, contribution: "Illustrator" },
+				{
+					author: { name: "Brandon Sanderson", slug: "brandon-sanderson" },
+					contribution: null,
+				},
+				{
+					author: { name: "Howard Lyon", slug: "howard-lyon" },
+					contribution: "Illustrator",
+				},
 			],
 		},
 	},
@@ -83,17 +92,19 @@ describe("ListNoteBuilder", () => {
 
 	it("writes a ranked list as a numbered list in API order", () => {
 		const body = buildListBody(list, listBooks, noLinks, fileUtils);
+		const sanderson =
+			"[Brandon Sanderson](https://hardcover.app/authors/brandon-sanderson)";
 
 		expect(body).toContain("# Sanderson Cosmere Reading Order");
 		expect(body).toContain(
-			"1. [Mistborn: The Final Empire](https://hardcover.app/books/mistborn) by Brandon Sanderson (2006)",
+			`1. Mistborn: The Final Empire ([Hardcover](https://hardcover.app/books/mistborn)) by ${sanderson} (2006)`,
 		);
 		// illustrators are not authors
 		expect(body).toContain(
-			"2. [Tress of the Emerald Sea](https://hardcover.app/books/tress-of-the-emerald-sea) by Brandon Sanderson (2023)",
+			`2. Tress of the Emerald Sea ([Hardcover](https://hardcover.app/books/tress-of-the-emerald-sea)) by ${sanderson} (2023)`,
 		);
-		// missing books are skipped and numbering stays continuous
-		expect(body).toContain("3. Untitled \\[Book\\] \\#6");
+		// missing books are skipped, numbering stays continuous, and a book without a slug has no Hardcover link
+		expect(body).toMatch(/\n3\. Untitled \\\[Book\\\] \\#6\n/);
 		expect(body.endsWith(CONTENT_DELIMITER)).toBe(true);
 	});
 
@@ -104,22 +115,52 @@ describe("ListNoteBuilder", () => {
 			noLinks,
 			fileUtils,
 		);
-		expect(body).toContain("- [Mistborn: The Final Empire]");
+		expect(body).toContain("- Mistborn: The Final Empire ([Hardcover]");
 		expect(body).not.toContain("1. ");
 	});
 
-	it("uses the link resolver for books that have a note", () => {
+	it("writes a wikilink for books that have a note and keeps the Hardcover link", () => {
 		const body = buildListBody(
 			list,
 			listBooks.slice(0, 2),
-			(bookId, title) =>
-				bookId === 369692 ? `[[Mistborn (2006)|${title}]]` : null,
+			(bookId) => (bookId === 369692 ? "HardcoverBooks/Mistborn (2006)" : null),
 			fileUtils,
 		);
 		expect(body).toContain(
-			"1. [[Mistborn (2006)|Mistborn: The Final Empire]] by Brandon Sanderson (2006)",
+			"1. [[HardcoverBooks/Mistborn (2006)|Mistborn: The Final Empire]] ([Hardcover](https://hardcover.app/books/mistborn)) by",
 		);
-		expect(body).toContain("2. [Tress of the Emerald Sea](");
+		expect(body).toContain("2. Tress of the Emerald Sea ([Hardcover](");
+	});
+
+	it("removes characters that break a wikilink alias", () => {
+		const body = buildListBody(
+			list,
+			[{ position: 0, book: { id: 5, title: "A | B [C]", slug: "a-b-c", release_year: null } }],
+			() => "A B C",
+			fileUtils,
+		);
+		expect(body).toContain("1. [[A B C|A B C]] ([Hardcover](");
+	});
+
+	it("writes an author without a slug as plain text", () => {
+		const body = buildListBody(
+			list,
+			[
+				{
+					position: 0,
+					book: {
+						id: 6,
+						title: "Book",
+						slug: "book",
+						release_year: null,
+						cached_contributors: [{ author: { name: "Some_Author" }, contribution: null }],
+					},
+				},
+			],
+			noLinks,
+			fileUtils,
+		);
+		expect(body).toContain("by Some\\_Author");
 	});
 
 	it("includes the description when there is one", () => {

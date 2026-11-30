@@ -296,7 +296,7 @@ The plugin can also sync Hardcover lists, your own or other users' public lists.
 2. Set the **Lists folder** (default `HardcoverLists`). Each list owner gets a subfolder.
 3. Click **Sync lists**, or run the "Sync lists" command.
 
-Each list becomes one note with the books in list order (a numbered list for ranked lists). Books that are in your synced library link to their book notes. Other books link to their Hardcover page. Content below the delimiter in a list note is kept between syncs.
+Each list becomes one note with the books in list order (a numbered list for ranked lists). Books that are in your synced library get a wikilink to their book note. Every book also gets a separate link to its Hardcover page, and authors link to their Hardcover pages. Content below the delimiter in a list note is kept between syncs.
 
 ## Note Format
 

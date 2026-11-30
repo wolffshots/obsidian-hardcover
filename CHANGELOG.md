@@ -2,7 +2,7 @@
 
 ### Added
 
-- List sync. Add Hardcover list URLs (or a profile like `@user` for all of that user's public lists) in the new Lists settings section, then run "Sync lists". Each list gets its own note with its books in list order. Books that are in your synced library link to their book notes. Content below the delimiter in a list note is kept between syncs.
+- List sync. Add Hardcover list URLs (or a profile like `@user` for all of that user's public lists) in the new Lists settings section, then run "Sync lists". Each list gets its own note with its books in list order. Books that are in your synced library get a wikilink to their book note. Every book also gets a link to its Hardcover page, and authors link to their Hardcover pages. Content below the delimiter in a list note is kept between syncs.
 
 ## 2.3.1
 
